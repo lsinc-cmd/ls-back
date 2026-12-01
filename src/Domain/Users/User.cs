@@ -1,6 +1,6 @@
 namespace LsBack.Domain.Users;
 
-public class User
+public sealed class User
 {
     private User()
     {

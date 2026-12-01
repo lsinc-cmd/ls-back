@@ -5,28 +5,31 @@ using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace LsBack.UnitTests.Persistence;
 
-public class UserModelTests
+public class UserModelTests : IDisposable
 {
-    private static IEntityType UserEntityType()
+    private readonly AppDbContext _dbContext;
+    private readonly IEntityType _userEntityType;
+
+    public UserModelTests()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseNpgsql("Host=localhost;Database=test")
             .Options;
 
-        using var dbContext = new AppDbContext(options);
-        var entityType = dbContext.Model.FindEntityType(typeof(User));
+        _dbContext = new AppDbContext(options);
+        _userEntityType = _dbContext.Model.FindEntityType(typeof(User))
+            ?? throw new InvalidOperationException("User entity type is not configured.");
+    }
 
-        Assert.NotNull(entityType);
-
-        return entityType;
+    public void Dispose()
+    {
+        _dbContext.Dispose();
     }
 
     [Fact]
     public void User_maps_to_users_table()
     {
-        var entityType = UserEntityType();
-
-        Assert.Equal("users", entityType.GetTableName());
+        Assert.Equal("users", _userEntityType.GetTableName());
     }
 
     [Theory]
@@ -39,8 +42,7 @@ public class UserModelTests
     [InlineData(nameof(User.UpdatedAt), "updated_at")]
     public void User_property_maps_to_expected_column(string propertyName, string columnName)
     {
-        var entityType = UserEntityType();
-        var property = entityType.FindProperty(propertyName);
+        var property = _userEntityType.FindProperty(propertyName);
 
         Assert.NotNull(property);
         Assert.Equal(columnName, property.GetColumnName());
@@ -52,8 +54,7 @@ public class UserModelTests
     [InlineData(nameof(User.PasswordHash), 255)]
     public void User_text_property_has_expected_max_length(string propertyName, int maxLength)
     {
-        var entityType = UserEntityType();
-        var property = entityType.FindProperty(propertyName);
+        var property = _userEntityType.FindProperty(propertyName);
 
         Assert.NotNull(property);
         Assert.Equal(maxLength, property.GetMaxLength());
@@ -69,8 +70,7 @@ public class UserModelTests
     [InlineData(nameof(User.UpdatedAt), "timestamp with time zone")]
     public void User_property_has_expected_column_type(string propertyName, string columnType)
     {
-        var entityType = UserEntityType();
-        var property = entityType.FindProperty(propertyName);
+        var property = _userEntityType.FindProperty(propertyName);
 
         Assert.NotNull(property);
         Assert.Equal(columnType, property.GetColumnType());
@@ -79,9 +79,7 @@ public class UserModelTests
     [Fact]
     public void Email_has_unique_index()
     {
-        var entityType = UserEntityType();
-
-        var index = entityType.GetIndexes().Single(index => index.GetDatabaseName() == "ux_users_email");
+        var index = _userEntityType.GetIndexes().Single(index => index.GetDatabaseName() == "ux_users_email");
 
         Assert.True(index.IsUnique);
         Assert.Equal(nameof(User.Email), Assert.Single(index.Properties).Name);
@@ -97,8 +95,7 @@ public class UserModelTests
     [InlineData(nameof(User.UpdatedAt), true)]
     public void User_property_has_expected_required_flag(string propertyName, bool required)
     {
-        var entityType = UserEntityType();
-        var property = entityType.FindProperty(propertyName);
+        var property = _userEntityType.FindProperty(propertyName);
 
         Assert.NotNull(property);
         Assert.Equal(required, !property.IsNullable);
@@ -107,8 +104,7 @@ public class UserModelTests
     [Fact]
     public void Id_has_gen_random_uuid_default()
     {
-        var entityType = UserEntityType();
-        var property = entityType.FindProperty(nameof(User.Id));
+        var property = _userEntityType.FindProperty(nameof(User.Id));
 
         Assert.NotNull(property);
         Assert.Equal("gen_random_uuid()", property.GetDefaultValueSql());
@@ -119,8 +115,7 @@ public class UserModelTests
     [InlineData(nameof(User.UpdatedAt))]
     public void Timestamp_has_now_default(string propertyName)
     {
-        var entityType = UserEntityType();
-        var property = entityType.FindProperty(propertyName);
+        var property = _userEntityType.FindProperty(propertyName);
 
         Assert.NotNull(property);
         Assert.Equal("now()", property.GetDefaultValueSql());

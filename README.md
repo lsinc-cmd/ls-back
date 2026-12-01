@@ -26,7 +26,7 @@ Backend for the LsBack mobile application. It is a modular monolith built with .
 
    `.env` is gitignored. Never commit real credentials; `.env.example` must stay free of secrets.
 
-2. Keep `POSTGRES_PORT` in sync with the port inside `DATABASE_URL`. Compose reads `.env`, but it cannot interpolate a value from inside another value, so `DATABASE_URL` is used exactly as written by the application. If you change one port, change both.
+2. Keep `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_PORT` in sync with the matching parts of `DATABASE_URL`. The database name, user, password and port therefore appear twice: once as Compose variables and once inside `DATABASE_URL`. Compose reads `.env`, but it cannot interpolate a value from inside another value, so `DATABASE_URL` is used exactly as written by the application. If you change any of them, change both places.
 
 3. Restore the local .NET tools (EF Core CLI):
 
@@ -78,6 +78,15 @@ dotnet ef database update --project src/Infrastructure.Postgres --startup-projec
 
 Re-running the command is safe and idempotent. When the database is current it reports that no migrations were applied.
 
+### Create a migration
+
+After changing the model, add a migration and then apply it:
+
+```bash
+dotnet ef migrations add <Name> --project src/Infrastructure.Postgres --startup-project src/WebAPI --output-dir Migrations
+dotnet ef database update --project src/Infrastructure.Postgres --startup-project src/WebAPI
+```
+
 ### `users` table
 
 The `InitialCreate` migration creates the `users` table:
@@ -105,6 +114,8 @@ dotnet ef database update --project src/Infrastructure.Postgres --startup-projec
 
 `--force` skips the confirmation prompt. This drops the entire database and destroys all of its data, then `database update` rebuilds it from migrations.
 
+Stop the API first: `dotnet ef database drop --force` fails while clients are still connected to the database.
+
 ## Build and tests
 
 ```bash
@@ -119,6 +130,8 @@ With `DATABASE_URL` loaded in the current shell:
 ```bash
 dotnet run --project src/WebAPI --urls http://127.0.0.1:5080
 ```
+
+`--urls` makes the port deterministic. Without it, the `http` launch profile in `src/WebAPI/Properties/launchSettings.json` listens on `http://localhost:5164` instead.
 
 Check database connectivity from another terminal:
 
@@ -185,12 +198,15 @@ docker compose up -d --wait
 
 Make sure no container is still using the volume before removing it (`docker ps -a --filter volume=lsback_postgres_data`). After starting, recreate the database with `dotnet ef database update` as described above.
 
-A clone that ran an earlier version of `docker-compose.yaml` may still have a volume named `ls-back_lsback_postgres_data` (the default project-prefixed name). The current configuration does not use it, so it is safe to remove once no container references it:
+A clone that ran an earlier version of `docker-compose.yaml` may still have a stale volume whose name starts with the checkout directory name, for example `ls-back_lsback_postgres_data`. Compose uses the checkout directory name as the default project prefix, so the real name depends on where the repository was cloned. The current configuration names the volume `lsback_postgres_data` explicitly, so the prefixed volume is unused. Find it and remove it once no container references it:
 
 ```bash
-docker ps -a --filter volume=ls-back_lsback_postgres_data
-docker volume rm ls-back_lsback_postgres_data
+docker volume ls --filter name=lsback_postgres_data
+docker ps -a --filter volume=<volume-name>
+docker volume rm <volume-name>
 ```
+
+Replace `<volume-name>` with the prefixed name reported by `docker volume ls`.
 
 ## Project layout
 
@@ -207,5 +223,6 @@ tests/
 ## Troubleshooting
 
 - **`DATABASE_URL is not configured`**: load `.env` into the current shell as shown above.
+- **`DATABASE_URL is not a valid PostgreSQL connection URL`**: check `DATABASE_URL` for a malformed URI or connection string, such as a non-numeric port.
 - **`/health/db` returns `503`**: confirm the container is healthy with `docker compose ps` and that the port in `DATABASE_URL` matches `POSTGRES_PORT`.
 - **Port already in use**: change `POSTGRES_PORT` in `.env` and the matching port inside `DATABASE_URL`, then run `docker compose up -d --wait` again.
