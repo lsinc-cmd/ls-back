@@ -10,7 +10,7 @@ public class UserModelTests
     private static IEntityType UserEntityType()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseNpgsql("Host=localhost;Port=5432;Database=lsback;Username=lsback;Password=local_dev_password")
+            .UseNpgsql("Host=localhost;Database=test")
             .Options;
 
         using var dbContext = new AppDbContext(options);
