@@ -41,7 +41,28 @@ public class DatabaseUrlParserTests
     {
         var connectionString = DatabaseUrlParser.Parse("postgres://user:pass@localhost:5432/db");
 
-        Assert.Equal("Host=localhost;Port=5432;Database=db;Username=user;Password=pass", connectionString);
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+
+        Assert.Equal("localhost", builder.Host);
+        Assert.Equal(5432, builder.Port);
+        Assert.Equal("db", builder.Database);
+        Assert.Equal("user", builder.Username);
+        Assert.Equal("pass", builder.Password);
+        Assert.Equal(SslMode.Prefer, builder.SslMode);
+    }
+
+    [Fact]
+    public void Parse_ignores_unknown_query_keys()
+    {
+        var connectionString = DatabaseUrlParser.Parse(
+            "postgres://localhost:5432/db?sslmode=require&connect_timeout=10");
+
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+
+        Assert.Equal("localhost", builder.Host);
+        Assert.Equal("db", builder.Database);
+        Assert.Equal(SslMode.Require, builder.SslMode);
+        Assert.Equal(15, builder.Timeout);
     }
 
     [Fact]
@@ -119,7 +140,11 @@ public class DatabaseUrlParserTests
     {
         using var dbContext = ResolveAppDbContext(BuildConfiguration("postgres://localhost:5432/test"));
 
-        Assert.Equal("Host=localhost;Port=5432;Database=test", dbContext.Database.GetConnectionString());
+        var builder = new NpgsqlConnectionStringBuilder(dbContext.Database.GetConnectionString());
+
+        Assert.Equal("localhost", builder.Host);
+        Assert.Equal(5432, builder.Port);
+        Assert.Equal("test", builder.Database);
     }
 
     [Fact]

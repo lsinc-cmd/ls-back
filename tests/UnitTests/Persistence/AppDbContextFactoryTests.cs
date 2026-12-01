@@ -1,5 +1,6 @@
 using LsBack.Infrastructure.Postgres.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace LsBack.UnitTests.Persistence;
 
@@ -36,6 +37,10 @@ public class AppDbContextFactoryTests
 
         using var dbContext = factory.CreateDbContext(Array.Empty<string>());
 
-        Assert.Equal("Host=localhost;Port=5432;Database=test", dbContext.Database.GetConnectionString());
+        var builder = new NpgsqlConnectionStringBuilder(dbContext.Database.GetConnectionString());
+
+        Assert.Equal("localhost", builder.Host);
+        Assert.Equal(5432, builder.Port);
+        Assert.Equal("test", builder.Database);
     }
 }
