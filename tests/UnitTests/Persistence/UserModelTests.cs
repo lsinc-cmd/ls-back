@@ -59,6 +59,23 @@ public class UserModelTests
         Assert.Equal(maxLength, property.GetMaxLength());
     }
 
+    [Theory]
+    [InlineData(nameof(User.Id), "uuid")]
+    [InlineData(nameof(User.Name), "character varying(200)")]
+    [InlineData(nameof(User.Email), "character varying(320)")]
+    [InlineData(nameof(User.PasswordHash), "character varying(255)")]
+    [InlineData(nameof(User.EmailVerifiedAt), "timestamp with time zone")]
+    [InlineData(nameof(User.CreatedAt), "timestamp with time zone")]
+    [InlineData(nameof(User.UpdatedAt), "timestamp with time zone")]
+    public void User_property_has_expected_column_type(string propertyName, string columnType)
+    {
+        var entityType = UserEntityType();
+        var property = entityType.FindProperty(propertyName);
+
+        Assert.NotNull(property);
+        Assert.Equal(columnType, property.GetColumnType());
+    }
+
     [Fact]
     public void Email_has_unique_index()
     {
@@ -71,6 +88,7 @@ public class UserModelTests
     }
 
     [Theory]
+    [InlineData(nameof(User.Id), true)]
     [InlineData(nameof(User.Name), true)]
     [InlineData(nameof(User.Email), true)]
     [InlineData(nameof(User.PasswordHash), true)]
