@@ -20,3 +20,4 @@ services:
 
 volumes:
   lsback_postgres_data:
+    name: lsback_postgres_data
