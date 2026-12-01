@@ -63,7 +63,7 @@ $env:DATABASE_URL = (Get-Content .env | Where-Object { $_ -match '^DATABASE_URL=
 bash:
 
 ```bash
-export $(grep -E '^DATABASE_URL=' .env)
+export DATABASE_URL="$(sed -n 's/^DATABASE_URL=//p' .env)"
 ```
 
 The same shell must be used for the command that needs the value. If `DATABASE_URL` is missing, EF Core fails with an explicit "DATABASE_URL is not configured" error.
@@ -94,16 +94,16 @@ The `InitialCreate` migration creates the `users` table:
 
 Inserting a duplicate email fails with PostgreSQL error `23505` (unique violation) on `ux_users_email`.
 
-### Recreate the schema
+### Drop and recreate the database
 
-To drop and rebuild the schema while keeping the PostgreSQL container and its volume:
+To drop the whole `lsback` database and recreate it from migrations while keeping the PostgreSQL container and its volume:
 
 ```bash
 dotnet ef database drop --force --project src/Infrastructure.Postgres --startup-project src/WebAPI
 dotnet ef database update --project src/Infrastructure.Postgres --startup-project src/WebAPI
 ```
 
-`--force` skips the confirmation prompt. This destroys all data in the database.
+`--force` skips the confirmation prompt. This drops the entire database and destroys all of its data, then `database update` rebuilds it from migrations.
 
 ## Build and tests
 
@@ -136,12 +136,26 @@ curl -i http://127.0.0.1:5080/health/db
 
 A healthy database returns HTTP `200` with `{"status":"healthy"}`. If the database is unreachable the endpoint returns HTTP `503` with `{"status":"unhealthy"}`.
 
-## Stop and clean up
+## Stop, restart, and clean up
 
 Stop the container but keep its data:
 
 ```bash
 docker compose stop
+```
+
+Start it again after `docker compose stop`:
+
+```bash
+docker compose start
+```
+
+Check readiness with `docker compose ps`; wait until the container reports `(healthy)`. Alternatively, `docker compose up -d --wait` also starts the service and blocks until the healthcheck passes.
+
+Restart the running container:
+
+```bash
+docker compose restart
 ```
 
 Remove the container and network but keep the named volume and its data:
@@ -150,11 +164,18 @@ Remove the container and network but keep the named volume and its data:
 docker compose down
 ```
 
-> `docker compose down -v` does **not** remove the explicitly named volume `lsback_postgres_data`. The data survives that command.
+> `docker compose down -v` removes the named volume `lsback_postgres_data` and **deletes all local database data**. Use `docker compose down` if you want to keep your data.
 
 ### Destructive reset (deletes all local data)
 
-A full local reset requires removing the named volume explicitly. **This permanently deletes all data stored in the local PostgreSQL volume.**
+**This permanently deletes all data stored in the local PostgreSQL volume.**
+
+```bash
+docker compose down -v
+docker compose up -d --wait
+```
+
+`docker compose down -v` removes the volume declared in `docker-compose.yaml`. If you only need to remove a leftover or stale volume, you can do it explicitly instead:
 
 ```bash
 docker compose down
@@ -162,7 +183,14 @@ docker volume rm lsback_postgres_data
 docker compose up -d --wait
 ```
 
-Make sure no container is still using the volume before removing it (`docker ps -a --filter volume=lsback_postgres_data`). After the volume is removed, recreate the schema with `dotnet ef database update` as described above.
+Make sure no container is still using the volume before removing it (`docker ps -a --filter volume=lsback_postgres_data`). After starting, recreate the database with `dotnet ef database update` as described above.
+
+A clone that ran an earlier version of `docker-compose.yaml` may still have a volume named `ls-back_lsback_postgres_data` (the default project-prefixed name). The current configuration does not use it, so it is safe to remove once no container references it:
+
+```bash
+docker ps -a --filter volume=ls-back_lsback_postgres_data
+docker volume rm ls-back_lsback_postgres_data
+```
 
 ## Project layout
 
