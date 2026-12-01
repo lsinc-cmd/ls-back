@@ -10,6 +10,7 @@ Give the backend a reproducible local database: PostgreSQL 17 running in Docker 
 - Persist data in a named Docker volume across restarts.
 - Healthcheck-gated readiness.
 - A minimal layered .NET 10 solution whose WebAPI can open a real connection.
+- No credentials or fallback connection strings in source: an unset `DATABASE_URL` fails fast at runtime and design time.
 - Versioned `users` schema created from migrations, applicable to an empty database.
 
 ## Non-goals

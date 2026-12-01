@@ -17,6 +17,7 @@
 - Only `users` is created; no verification-code or refresh-token tables.
 - No credentials in source: `DATABASE_URL` comes from environment/.env; only `.env.example` with illustrative values is committed.
 - Domain must not reference EF Core, Npgsql or ASP.NET Core.
+- No credentials or fallback connection strings in source: `DATABASE_URL` is required at runtime and at design time; unset means a clear failure, never a default host/user/password.
 - Table/column names exactly: `users(id, name, email, password_hash, email_verified_at, created_at, updated_at)`.
 - Volume name: `lsback_postgres_data`.
 
@@ -224,7 +225,7 @@ Expected: FAIL because `AppDbContext` does not exist.
 
 - [ ] **Step 3: Implement context, configuration and design-time factory**
 
-`AppDbContext` applies all `IEntityTypeConfiguration<>` from its assembly. `UserConfiguration` implements the exact table/columns, lengths from the spec (`name` 200, `email` 320, `password_hash` 255), the unique index, and `now()` defaults for timestamps. `AppDbContextFactory` reads `DATABASE_URL` from the environment, falls back to `Host=localhost;Port=5432;Database=lsback;Username=lsback;Password=local_dev_password` for design-time work, and calls `UseNpgsql`.
+`AppDbContext` applies all `IEntityTypeConfiguration<>` from its assembly. `UserConfiguration` implements the exact table/columns, lengths from the spec (`name` 200, `email` 320, `password_hash` 255), the unique index, and `now()` defaults for timestamps. `AppDbContextFactory` reads `DATABASE_URL` from the environment and throws `InvalidOperationException` naming it when unset — no fallback credentials anywhere in source — then calls `DatabaseUrlParser.Parse` and `UseNpgsql` (the parser is added in Task 5; until then, use the raw value).
 
 - [ ] **Step 4: Run tests to verify they pass**
 
