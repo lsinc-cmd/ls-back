@@ -78,7 +78,9 @@ public static class DatabaseUrlParser
                 continue;
             }
 
-            builder.SslMode = Enum.Parse<SslMode>(Uri.UnescapeDataString(parts[1]), ignoreCase: true);
+            var sslMode = Uri.UnescapeDataString(parts[1]).Replace("-", string.Empty, StringComparison.Ordinal);
+
+            builder.SslMode = Enum.Parse<SslMode>(sslMode, ignoreCase: true);
         }
     }
 }

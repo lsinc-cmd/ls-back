@@ -28,11 +28,10 @@ public class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
                 "DATABASE_URL is not configured. Set it before running EF Core commands, for example by loading the local .env file.");
         }
 
-        var connectionString = DatabaseUrlParser.Parse(databaseUrl);
+        var connectionString = PostgresConnectionStringFactory.FromDatabaseUrl(databaseUrl);
 
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseNpgsql(connectionString, npgsql =>
-                npgsql.MigrationsAssembly(typeof(AppDbContext).Assembly.GetName().Name))
+            .UseAppNpgsql(connectionString)
             .Options;
 
         return new AppDbContext(options);

@@ -19,11 +19,9 @@ public static class PostgresServiceCollectionExtensions
             throw new InvalidOperationException("DATABASE_URL is not configured.");
         }
 
-        var connectionString = DatabaseUrlParser.Parse(databaseUrl);
+        var connectionString = PostgresConnectionStringFactory.FromDatabaseUrl(databaseUrl);
 
-        services.AddDbContext<AppDbContext>(options =>
-            options.UseNpgsql(connectionString, npgsql =>
-                npgsql.MigrationsAssembly(typeof(AppDbContext).Assembly.GetName().Name)));
+        services.AddDbContext<AppDbContext>(options => options.UseAppNpgsql(connectionString));
 
         return services;
     }

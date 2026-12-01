@@ -24,18 +24,6 @@ public class DatabaseUrlParserTests
             .Build();
     }
 
-    private static AppDbContext ResolveAppDbContext(IConfiguration configuration)
-    {
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddPostgres(configuration);
-
-        var provider = services.BuildServiceProvider();
-        var scope = provider.CreateScope();
-
-        return scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    }
-
     [Fact]
     public void Parse_builds_connection_string_from_postgres_uri()
     {
@@ -62,7 +50,20 @@ public class DatabaseUrlParserTests
         Assert.Equal("localhost", builder.Host);
         Assert.Equal("db", builder.Database);
         Assert.Equal(SslMode.Require, builder.SslMode);
-        Assert.Equal(15, builder.Timeout);
+        Assert.DoesNotContain("connect_timeout", connectionString, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("verify-ca", SslMode.VerifyCA)]
+    [InlineData("verify-full", SslMode.VerifyFull)]
+    public void Parse_accepts_libpq_ssl_mode_spellings(string sslMode, SslMode expected)
+    {
+        var connectionString = DatabaseUrlParser.Parse(
+            $"postgres://localhost:5432/db?sslmode={sslMode}");
+
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+
+        Assert.Equal(expected, builder.SslMode);
     }
 
     [Fact]
@@ -119,7 +120,7 @@ public class DatabaseUrlParserTests
         var exception = Assert.Throws<InvalidOperationException>(
             () => services.AddPostgres(BuildConfiguration(databaseUrl: null)));
 
-        Assert.Contains("DATABASE_URL", exception.Message);
+        Assert.Equal("DATABASE_URL is not configured.", exception.Message);
     }
 
     [Theory]
@@ -132,15 +133,29 @@ public class DatabaseUrlParserTests
         var exception = Assert.Throws<InvalidOperationException>(
             () => services.AddPostgres(BuildConfiguration(databaseUrl)));
 
-        Assert.Contains("DATABASE_URL", exception.Message);
+        Assert.Equal("DATABASE_URL is not configured.", exception.Message);
+    }
+
+    [Theory]
+    [InlineData("not a connection string")]
+    [InlineData("postgres://host:abc/db")]
+    public void AddPostgres_throws_when_database_url_is_malformed(string databaseUrl)
+    {
+        var services = new ServiceCollection();
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => services.AddPostgres(BuildConfiguration(databaseUrl)));
+
+        Assert.Equal("DATABASE_URL is not a valid PostgreSQL connection URL.", exception.Message);
+        Assert.NotNull(exception.InnerException);
     }
 
     [Fact]
     public void AddPostgres_registers_db_context_using_parsed_connection_string()
     {
-        using var dbContext = ResolveAppDbContext(BuildConfiguration("postgres://localhost:5432/test"));
+        using var contextScope = new DbContextScope(BuildConfiguration("postgres://localhost:5432/test"));
 
-        var builder = new NpgsqlConnectionStringBuilder(dbContext.Database.GetConnectionString());
+        var builder = new NpgsqlConnectionStringBuilder(contextScope.DbContext.Database.GetConnectionString());
 
         Assert.Equal("localhost", builder.Host);
         Assert.Equal(5432, builder.Port);
@@ -150,13 +165,38 @@ public class DatabaseUrlParserTests
     [Fact]
     public void AddPostgres_configures_infrastructure_postgres_migrations_assembly()
     {
-        using var dbContext = ResolveAppDbContext(BuildConfiguration("postgres://localhost:5432/test"));
+        using var contextScope = new DbContextScope(BuildConfiguration("postgres://localhost:5432/test"));
 
-        var options = dbContext.GetService<IDbContextOptions>();
+        var options = contextScope.DbContext.GetService<IDbContextOptions>();
         var relationalOptions = RelationalOptionsExtension.Extract(options);
 
         Assert.Equal(
             typeof(AppDbContext).Assembly.GetName().Name,
             relationalOptions.MigrationsAssembly);
+    }
+
+    private sealed class DbContextScope : IDisposable
+    {
+        private readonly ServiceProvider _provider;
+        private readonly IServiceScope _scope;
+
+        public DbContextScope(IConfiguration configuration)
+        {
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddPostgres(configuration);
+
+            _provider = services.BuildServiceProvider();
+            _scope = _provider.CreateScope();
+            DbContext = _scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        }
+
+        public AppDbContext DbContext { get; }
+
+        public void Dispose()
+        {
+            _scope.Dispose();
+            _provider.Dispose();
+        }
     }
 }

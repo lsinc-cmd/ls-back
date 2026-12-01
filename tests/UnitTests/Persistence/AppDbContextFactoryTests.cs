@@ -30,6 +30,19 @@ public class AppDbContextFactoryTests
         Assert.Contains("DATABASE_URL", exception.Message);
     }
 
+    [Theory]
+    [InlineData("not a connection string")]
+    [InlineData("postgres://host:abc/db")]
+    public void CreateDbContext_throws_when_database_url_is_malformed(string databaseUrl)
+    {
+        var factory = new AppDbContextFactory(() => databaseUrl);
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => factory.CreateDbContext(Array.Empty<string>()));
+
+        Assert.Equal("DATABASE_URL is not a valid PostgreSQL connection URL.", exception.Message);
+    }
+
     [Fact]
     public void CreateDbContext_parses_postgres_uri()
     {
