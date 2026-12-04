@@ -5,4 +5,12 @@ public sealed record VerificationOptions(
     int CodeLifetimeMinutes,
     int ResendCooldownSeconds,
     int MaxCodesPerHour,
-    int MaxAttempts);
+    int MaxAttempts)
+{
+    public override string ToString()
+    {
+        return $"VerificationOptions {{ CodePepper = ***, CodeLifetimeMinutes = {CodeLifetimeMinutes}, " +
+            $"ResendCooldownSeconds = {ResendCooldownSeconds}, MaxCodesPerHour = {MaxCodesPerHour}, " +
+            $"MaxAttempts = {MaxAttempts} }}";
+    }
+}

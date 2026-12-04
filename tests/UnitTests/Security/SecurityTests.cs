@@ -51,6 +51,14 @@ public class SecurityTests
     }
 
     [Fact]
+    public void PasswordHasher_verify_returns_false_for_malformed_hash()
+    {
+        var hasher = new PasswordHasher();
+
+        Assert.False(hasher.Verify(Password, "not-a-bcrypt-hash"));
+    }
+
+    [Fact]
     public void VerificationCodeGenerator_generates_six_digit_codes()
     {
         var generator = new VerificationCodeGenerator();
@@ -82,6 +90,7 @@ public class SecurityTests
         var hasher = new VerificationCodeHasher(Pepper);
 
         Assert.False(hasher.Verify("123456", "not-a-hex-hash"));
+        Assert.False(hasher.Verify("123456", new string('z', 64)));
     }
 
     [Fact]
@@ -246,6 +255,29 @@ public class SecurityTests
 
         Assert.Throws<InvalidOperationException>(
             () => services.AddAuthSecurity(BuildConfiguration(settings)));
+    }
+
+    [Fact]
+    public void JwtOptions_ToString_does_not_expose_secret()
+    {
+        var options = CreateJwtOptions();
+
+        var text = options.ToString();
+
+        Assert.DoesNotContain(Secret, text);
+        Assert.Contains("***", text);
+        Assert.Contains(Issuer, text);
+    }
+
+    [Fact]
+    public void VerificationOptions_ToString_does_not_expose_pepper()
+    {
+        var options = new VerificationOptions(Pepper, 15, 60, 5, 5);
+
+        var text = options.ToString();
+
+        Assert.DoesNotContain(Pepper, text);
+        Assert.Contains("***", text);
     }
 
     private static JwtOptions CreateJwtOptions()
