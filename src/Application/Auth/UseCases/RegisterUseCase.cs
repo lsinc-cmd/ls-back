@@ -51,6 +51,7 @@ public sealed class RegisterUseCase
         var email = EmailNormalizer.Normalize(command.Email);
         var name = command.Name.Trim();
         var now = _timeProvider.GetUtcNow();
+        var passwordHash = _passwordHasher.Hash(command.Password);
 
         PendingEmail? pending;
 
@@ -65,7 +66,7 @@ public sealed class RegisterUseCase
                     return null;
                 }
 
-                var user = User.Create(name, email, _passwordHasher.Hash(command.Password), now);
+                var user = User.Create(name, email, passwordHash, now);
                 await _users.AddAsync(user, token);
 
                 var rawCode = _codeGenerator.Generate();

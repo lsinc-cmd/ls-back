@@ -15,7 +15,7 @@ public class SignInUseCaseTests
     private readonly FakeRefreshTokenRepository _refreshTokens = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
     private readonly FakePasswordHasher _passwords = new();
-    private readonly FakeAccessTokenGenerator _accessTokens = new();
+    private readonly FakeAccessTokenGenerator _accessTokens = new(Now + TimeSpan.FromMinutes(5));
     private readonly FakeRefreshTokenGenerator _refreshTokenGenerator = new("raw-refresh-token");
     private readonly FakeTimeProvider _time = new(Now);
 
@@ -92,7 +92,7 @@ public class SignInUseCaseTests
         var tokens = Assert.IsType<AuthTokens>(result.Tokens);
         Assert.Equal($"access-token:{user.Id}", tokens.AccessToken);
         Assert.Equal("raw-refresh-token", tokens.RefreshToken);
-        Assert.Equal(900, tokens.ExpiresInSeconds);
+        Assert.Equal(300, tokens.ExpiresInSeconds);
 
         var stored = Assert.Single(_refreshTokens.Tokens);
         Assert.Equal(user.Id, stored.UserId);
@@ -116,15 +116,48 @@ public class SignInUseCaseTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_with_short_password_returns_validation_error()
+    public async Task ExecuteAsync_with_short_wrong_password_returns_invalid_credentials_and_verifies()
     {
+        var user = AuthTestData.CreateUser(
+            Email, _passwords.Hash(AuthTestData.Password), Now, verified: true);
+        _users.Seed(user);
+
         var result = await CreateUseCase().ExecuteAsync(
             new SignInCommand(Email, "short"), CancellationToken.None);
+
+        Assert.Equal(SignInStatus.InvalidCredentials, result.Status);
+
+        var call = Assert.Single(_passwords.VerifyCalls);
+        Assert.Equal("short", call.Password);
+        Assert.Equal(user.PasswordHash, call.Hash);
+        Assert.Empty(_refreshTokens.Tokens);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_with_empty_password_returns_validation_error_without_lookup()
+    {
+        var result = await CreateUseCase().ExecuteAsync(
+            new SignInCommand(Email, string.Empty), CancellationToken.None);
 
         Assert.Equal(SignInStatus.ValidationError, result.Status);
 
         var errors = Assert.IsType<ValidationErrors>(result.Errors);
         Assert.Contains("password", errors.Fields.Keys);
         Assert.Empty(_passwords.VerifyCalls);
+        Assert.Empty(_users.Users);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_with_password_longer_than_72_returns_validation_error_without_lookup()
+    {
+        var result = await CreateUseCase().ExecuteAsync(
+            new SignInCommand(Email, new string('a', 73)), CancellationToken.None);
+
+        Assert.Equal(SignInStatus.ValidationError, result.Status);
+
+        var errors = Assert.IsType<ValidationErrors>(result.Errors);
+        Assert.Contains("password", errors.Fields.Keys);
+        Assert.Empty(_passwords.VerifyCalls);
+        Assert.Empty(_users.Users);
     }
 }

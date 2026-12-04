@@ -131,4 +131,17 @@ public class RegisterUseCaseTests
         Assert.Single(_users.Users);
         Assert.Single(_sender.Sent);
     }
+
+    [Fact]
+    public async Task ExecuteAsync_hashes_password_before_opening_the_unit_of_work()
+    {
+        var executionsAtHash = -1;
+        _passwords.OnHash = _ => executionsAtHash = _unitOfWork.Executions;
+
+        await CreateUseCase().ExecuteAsync(
+            new RegisterCommand("Ana", "user@example.com", AuthTestData.Password),
+            CancellationToken.None);
+
+        Assert.Equal(0, executionsAtHash);
+    }
 }

@@ -15,7 +15,7 @@ public class RefreshTokenUseCaseTests
     private readonly FakeUserRepository _users = new();
     private readonly FakeRefreshTokenRepository _refreshTokens = new();
     private readonly FakeUnitOfWork _unitOfWork = new();
-    private readonly FakeAccessTokenGenerator _accessTokens = new();
+    private readonly FakeAccessTokenGenerator _accessTokens = new(Now + TimeSpan.FromMinutes(5));
     private readonly FakeRefreshTokenGenerator _refreshTokenGenerator = new("new-raw-token");
     private readonly FakeTimeProvider _time = new(Now);
 
@@ -48,7 +48,7 @@ public class RefreshTokenUseCaseTests
         var tokens = Assert.IsType<AuthTokens>(result.Tokens);
         Assert.Equal($"access-token:{user.Id}", tokens.AccessToken);
         Assert.Equal("new-raw-token", tokens.RefreshToken);
-        Assert.Equal(900, tokens.ExpiresInSeconds);
+        Assert.Equal(300, tokens.ExpiresInSeconds);
 
         var newToken = Assert.Single(_refreshTokens.Tokens, token => token.Id != oldToken.Id);
         Assert.Equal(oldToken.ReplacedByTokenId, newToken.Id);

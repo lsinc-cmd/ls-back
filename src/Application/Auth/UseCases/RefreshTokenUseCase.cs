@@ -71,7 +71,7 @@ public sealed class RefreshTokenUseCase
             return new AuthTokens(
                 accessToken.Value,
                 rawToken,
-                (int)_policy.AccessTokenLifetime.TotalSeconds);
+                Math.Max(0, (int)(accessToken.ExpiresAt - now).TotalSeconds));
         }, ct);
 
         if (tokens is null)

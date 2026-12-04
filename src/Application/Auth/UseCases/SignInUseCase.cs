@@ -78,7 +78,7 @@ public sealed class SignInUseCase
             return new AuthTokens(
                 accessToken.Value,
                 rawToken,
-                (int)_policy.AccessTokenLifetime.TotalSeconds);
+                Math.Max(0, (int)(accessToken.ExpiresAt - now).TotalSeconds));
         }, ct);
 
         return new SignInResult(SignInStatus.Succeeded, tokens);
@@ -93,9 +93,9 @@ public sealed class SignInUseCase
             fields["email"] = ["A valid e-mail is required."];
         }
 
-        if (command.Password is null || command.Password.Length is < 10 or > 72)
+        if (string.IsNullOrEmpty(command.Password) || command.Password.Length > 72)
         {
-            fields["password"] = ["Password must be between 10 and 72 characters."];
+            fields["password"] = ["Password is required and must not exceed 72 characters."];
         }
 
         return fields.Count == 0 ? null : fields;
