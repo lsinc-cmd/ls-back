@@ -83,7 +83,7 @@ All error bodies use `{ "status": "<CODE>", "errors": { "<field>": ["..."] } }` 
 | Method | Route | Request | Success | Notes |
 | --- | --- | --- | --- | --- |
 | POST | `/register` | `{name,email,password}` | `202 {"status":"EMAIL_VERIFICATION_REQUIRED"}` | Same response for a duplicate e-mail; no second account, no e-mail sent |
-| POST | `/validate-email` | `{email,code}` | `200 {"status":"EMAIL_VERIFIED"}` | Idempotent for an already-verified account |
+| POST | `/validate-email` | `{email,code}` | `200 {"status":"EMAIL_VERIFIED"}` | Unknown, expired, used, superseded or already-verified → uniform `400 INVALID_CODE` |
 | POST | `/sign-in` | `{email,password}` | `200 {accessToken,refreshToken,tokenType:"Bearer",expiresIn:900}` | `403 EMAIL_VERIFICATION_REQUIRED` when not verified; `401 INVALID_CREDENTIALS` otherwise |
 | POST | `/refresh-token` | `{refreshToken}` | Same token body | `401 INVALID_REFRESH_TOKEN` on missing/expired/reused token |
 | POST | `/resend-email-validation-code` | `{email}` | `202 {"status":"CODE_SENT"}` | Generic for unknown/verified accounts; cooldown/cap applied silently |
@@ -94,7 +94,7 @@ Validation failures return `400 VALIDATION_ERROR`.
 
 **Register.** Normalize and validate input → hash password → open transaction → insert pending user and active code; on `ux_users_email` conflict roll back and return the generic `202` → commit → send e-mail outside the transaction. A send failure is logged and still returns `202`; the user can resend.
 
-**Validate.** Normalize e-mail → transaction with `SELECT ... FOR UPDATE` on the user → find active code → reject if expired/used/attempts = 5 → increment attempts → constant-time compare → on success mark code `used`, set `email_verified_at`, commit → `EMAIL_VERIFIED`.
+**Validate.** Normalize e-mail → transaction with `SELECT ... FOR UPDATE` on the user → reject uniformly with `INVALID_CODE` if the account is unknown, already verified, or has no active usable code → reject if expired/used or attempts = 5 → increment attempts → constant-time compare → on success mark code `used`, set `email_verified_at`, commit → `EMAIL_VERIFIED`. The same response for every failure means the route cannot be used to learn whether an account exists or is already verified.
 
 **Sign in.** Normalize e-mail → load user → if absent, verify against a dummy BCrypt hash to keep timing comparable → reject invalid credentials → reject unverified e-mail → issue JWT and store a new refresh-token hash → return both.
 
