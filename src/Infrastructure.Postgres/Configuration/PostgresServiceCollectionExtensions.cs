@@ -1,3 +1,5 @@
+using LsBack.Application.Auth.Abstractions;
+using LsBack.Infrastructure.Postgres.Auth;
 using LsBack.Infrastructure.Postgres.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -22,6 +24,11 @@ public static class PostgresServiceCollectionExtensions
         var connectionString = PostgresConnectionStringFactory.FromDatabaseUrl(databaseUrl);
 
         services.AddDbContext<AppDbContext>(options => options.UseAppNpgsql(connectionString));
+
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IEmailVerificationCodeRepository, EmailVerificationCodeRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<IUnitOfWork, EfUnitOfWork>();
 
         return services;
     }
