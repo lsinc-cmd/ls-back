@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 
 namespace LsBack.FunctionalTests;
@@ -206,6 +207,68 @@ public sealed class AuthFlowTests
             "/resend-email-validation-code", new { email = "not-an-email" });
 
         await AssertValidationErrorsAsync(resend, "email");
+
+        var signIn = await client.PostAsJsonAsync(
+            "/sign-in", new { email = UniqueEmail(), password = "" });
+
+        await AssertValidationErrorsAsync(signIn, "password");
+    }
+
+    [Fact]
+    public async Task Malformed_or_missing_bodies_return_the_invalid_request_envelope()
+    {
+        using var client = _factory.CreateClient();
+
+        var malformed = await client.PostAsync(
+            "/register", new StringContent("{", Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
+        Assert.Equal("{\"status\":\"INVALID_REQUEST\"}", await malformed.Content.ReadAsStringAsync());
+
+        var missing = await client.PostAsync(
+            "/register", new StringContent(string.Empty, Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        Assert.Equal("{\"status\":\"INVALID_REQUEST\"}", await missing.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Unsupported_content_type_returns_415_with_the_invalid_request_envelope()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.PostAsync(
+            "/register", new StringContent("{}", Encoding.UTF8, "text/plain"));
+
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+        Assert.Equal("{\"status\":\"INVALID_REQUEST\"}", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Resend_for_a_verified_account_returns_202_without_a_new_code()
+    {
+        using var client = _factory.CreateClient();
+        var email = UniqueEmail();
+        await RegisterAndVerifyAsync(client, email);
+
+        var response = await client.PostAsJsonAsync(
+            "/resend-email-validation-code", new { email });
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.Equal("{\"status\":\"CODE_SENT\"}", await response.Content.ReadAsStringAsync());
+        Assert.Equal(1, _factory.Emails.CountFor(email));
+    }
+
+    [Fact]
+    public async Task Validate_for_an_unknown_account_returns_invalid_code()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.PostAsJsonAsync(
+            "/validate-email", new { email = UniqueEmail(), code = "123456" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("{\"status\":\"INVALID_CODE\"}", await response.Content.ReadAsStringAsync());
     }
 
     [Fact]
@@ -226,7 +289,18 @@ public sealed class AuthFlowTests
             "/resend-email-validation-code", new { email = UniqueEmail() });
 
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.Equal("{\"status\":\"TOO_MANY_REQUESTS\"}", await limited.Content.ReadAsStringAsync());
         Assert.NotNull(limited.Headers.RetryAfter);
+
+        var register = await client.PostAsJsonAsync(
+            "/register", new { name = "Ada Lovelace", email = UniqueEmail(), password = Password });
+
+        Assert.Equal(HttpStatusCode.Accepted, register.StatusCode);
+
+        var signIn = await client.PostAsJsonAsync(
+            "/sign-in", new { email = UniqueEmail(), password = Password });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, signIn.StatusCode);
     }
 
     private async Task<HttpResponseMessage> RegisterAsync(HttpClient client, string email)

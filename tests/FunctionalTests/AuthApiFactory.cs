@@ -38,7 +38,8 @@ public sealed class AuthApiFactory : WebApplicationFactory<Program>, IAsyncLifet
         ["Verification:CodeLifetimeMinutes"] = "15",
         ["Verification:ResendCooldownSeconds"] = "1",
         ["Verification:MaxCodesPerHour"] = "5",
-        ["Verification:MaxAttempts"] = "5"
+        ["Verification:MaxAttempts"] = "5",
+        ["RateLimit:ResendPerMinutePerIp"] = "10"
     };
 
     public async Task InitializeAsync()
