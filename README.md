@@ -68,6 +68,82 @@ export DATABASE_URL="$(sed -n 's/^DATABASE_URL=//p' .env)"
 
 The same shell must be used for the command that needs the value. If `DATABASE_URL` is missing, EF Core fails with an explicit "DATABASE_URL is not configured" error.
 
+## Authentication configuration
+
+The authentication endpoints need JWT and verification settings in addition to `DATABASE_URL`. They are bound at startup, so the API fails fast when a required value is missing or too short.
+
+| Environment variable | Purpose | Default |
+| --- | --- | --- |
+| `JWT__SECRET` | HMAC signing secret, at least 32 characters | required |
+| `JWT__ISSUER` | Access-token issuer | required |
+| `JWT__AUDIENCE` | Access-token audience | required |
+| `JWT__ACCESSTOKENMINUTES` | Access-token lifetime | `15` |
+| `JWT__REFRESHTOKENDAYS` | Refresh-token lifetime | `30` |
+| `VERIFICATION__CODEPEPPER` | HMAC pepper for verification codes, at least 32 characters | required |
+| `VERIFICATION__CODELIFETIMEMINUTES` | Verification-code lifetime | `15` |
+| `VERIFICATION__RESENDCOOLDOWNSECONDS` | Cooldown between resends | `60` |
+| `VERIFICATION__MAXCODESPERHOUR` | Verification codes issued per user per hour | `5` |
+| `VERIFICATION__MAXATTEMPTS` | Failed validation attempts per code | `5` |
+| `RATELIMIT__RESENDPERMINUTEPERIP` | Resend requests allowed per remote IP per minute | `10` |
+
+Set them in the current shell. PowerShell:
+
+```powershell
+$env:JWT__SECRET = "your-local-secret-with-at-least-32-characters"
+$env:JWT__ISSUER = "lsback-local"
+$env:JWT__AUDIENCE = "lsback-local"
+$env:VERIFICATION__CODEPEPPER = "your-local-pepper-with-at-least-32-characters"
+```
+
+bash:
+
+```bash
+export JWT__SECRET="your-local-secret-with-at-least-32-characters"
+export JWT__ISSUER="lsback-local"
+export JWT__AUDIENCE="lsback-local"
+export VERIFICATION__CODEPEPPER="your-local-pepper-with-at-least-32-characters"
+```
+
+Alternatively, load the values from `.env` in bash with `set -a; . ./.env; set +a`. Never commit real secrets; `.env` is gitignored and `.env.example` contains placeholders only.
+
+## Authentication routes
+
+| Method | Route | Request | Success |
+| --- | --- | --- | --- |
+| POST | `/register` | `{name,email,password}` | `202 {"status":"EMAIL_VERIFICATION_REQUIRED"}` |
+| POST | `/validate-email` | `{email,code}` | `200 {"status":"EMAIL_VERIFIED"}` |
+| POST | `/sign-in` | `{email,password}` | `200 {accessToken,refreshToken,tokenType:"Bearer",expiresIn:900}` |
+| POST | `/refresh-token` | `{refreshToken}` | `200` with a new token pair |
+| POST | `/resend-email-validation-code` | `{email}` | `202 {"status":"CODE_SENT"}` |
+
+`/register` and `/resend-email-validation-code` always return the generic `202`, including for duplicate, unknown or already verified e-mails. Sign-in returns the same `401 INVALID_CREDENTIALS` for a wrong password and an unknown e-mail, so the API does not reveal which accounts exist.
+
+All error bodies use the envelope `{ "status": "<CODE>", "errors": { "<field>": ["..."] } }`; `errors` is omitted when empty. Validation failures return `400 VALIDATION_ERROR` with field keys. Other statuses:
+
+- `400 INVALID_CODE` for a wrong, expired or exhausted verification code.
+- `401 INVALID_CREDENTIALS` for a failed sign-in.
+- `403 EMAIL_VERIFICATION_REQUIRED` when signing in before validating the e-mail.
+- `401 INVALID_REFRESH_TOKEN` for a missing, expired or already used refresh token.
+- `429 TOO_MANY_REQUESTS` when the resend rate limit is exceeded; the response carries `Retry-After`.
+
+### Development e-mail code
+
+In Development the verification code is written to the application log instead of being sent. The line starts with `DEVELOPMENT E-MAIL`:
+
+```text
+DEVELOPMENT E-MAIL — to: user@example.test, code: 123456, expires: ...
+```
+
+Read it from the terminal running `dotnet run`. The code is never exposed over HTTP: there is no `GET /get-email-validation-code` route, and that path returns `404` in every environment. Outside Development the e-mail sender is intentionally not configured, so it fails loudly instead of silently dropping mail.
+
+### Verification and token rules
+
+- Codes are six digits, expire after 15 minutes and accept at most 5 failed attempts.
+- Resending is silent inside the 60-second cooldown and stops after 5 codes per user per hour.
+- `/resend-email-validation-code` is rate limited to 10 requests per minute per remote IP.
+- Refresh tokens rotate on every use: the old token is revoked and a new access/refresh pair is returned. Reusing the old refresh token returns `401 INVALID_REFRESH_TOKEN`.
+
+
 ## Database schema and migrations
 
 Apply the migrations:
@@ -125,7 +201,7 @@ dotnet test
 
 ## Run the API
 
-With `DATABASE_URL` loaded in the current shell:
+With `DATABASE_URL` and the authentication variables loaded in the current shell:
 
 ```bash
 dotnet run --project src/WebAPI --urls http://127.0.0.1:5080
@@ -215,9 +291,13 @@ src/
   Domain/                  Entities and business rules
   Application/             Use cases and contracts
   Infrastructure.Postgres/ EF Core, Npgsql, migrations
+  Infrastructure.Security/ Password hashing, JWT and verification-code security
+  Infrastructure.Client/   External integrations, including e-mail senders
   WebAPI/                  HTTP endpoints and composition
 tests/
   UnitTests/               Isolated unit tests
+  IntegrationTests/        Component tests against PostgreSQL
+  FunctionalTests/         HTTP-level tests with WebApplicationFactory and PostgreSQL
 ```
 
 ## Troubleshooting
