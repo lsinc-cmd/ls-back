@@ -1,3 +1,4 @@
+using System.Text;
 using LsBack.Application.Auth.Abstractions;
 using LsBack.Application.Auth.Models;
 using LsBack.Domain.Auth;
@@ -99,15 +100,25 @@ public sealed class RegisterUseCase
         {
             fields["name"] = ["Name is required."];
         }
+        else if (command.Name.Trim().Length > 200)
+        {
+            fields["name"] = ["Name must be at most 200 characters."];
+        }
 
         if (!EmailNormalizer.IsValid(command.Email))
         {
             fields["email"] = ["A valid e-mail is required."];
         }
-
-        if (command.Password is null || command.Password.Length is < 10 or > 72)
+        else if (EmailNormalizer.Normalize(command.Email).Length > 320)
         {
-            fields["password"] = ["Password must be between 10 and 72 characters."];
+            fields["email"] = ["E-mail must be at most 320 characters."];
+        }
+
+        if (command.Password is null
+            || command.Password.Length < 10
+            || Encoding.UTF8.GetByteCount(command.Password) > 72)
+        {
+            fields["password"] = ["Password must be at least 10 characters and at most 72 UTF-8 bytes."];
         }
 
         return fields.Count == 0 ? null : fields;

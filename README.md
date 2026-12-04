@@ -116,15 +116,16 @@ Alternatively, load the values from `.env` in bash with `set -a; . ./.env; set +
 | POST | `/refresh-token` | `{refreshToken}` | `200` with a new token pair |
 | POST | `/resend-email-validation-code` | `{email}` | `202 {"status":"CODE_SENT"}` |
 
-`/register` and `/resend-email-validation-code` return the generic `202` for duplicate, unknown or already verified e-mails; malformed input returns `400`. Sign-in returns the same `401 INVALID_CREDENTIALS` for a wrong password and an unknown e-mail, so the API does not reveal which accounts exist.
+`/register` and `/resend-email-validation-code` return the generic `202` for duplicate, unknown or already verified e-mails; malformed input returns `400`. Registration rejects a trimmed name over 200 characters, a normalized e-mail over 320 characters, and a password over 72 UTF-8 bytes with `400 VALIDATION_ERROR`, so oversized input never reaches PostgreSQL. Sign-in returns the same `401 INVALID_CREDENTIALS` for a wrong password and an unknown e-mail, so the API does not reveal which accounts exist.
 
 All error bodies use the envelope `{ "status": "<CODE>", "errors": { "<field>": ["..."] } }`; `errors` is omitted when empty. Validation failures return `400 VALIDATION_ERROR` with field keys. Other statuses:
 
-- `400 INVALID_CODE` for a wrong, expired or exhausted verification code.
+- `400 INVALID_CODE` for an unknown, expired, used, superseded, exhausted or already verified verification code.
+- `400 VALIDATION_ERROR` (with a `refreshToken` field) when the refresh-token body field is missing or blank.
 - `400 INVALID_REQUEST` for malformed or missing request bodies. An unsupported media type returns `415` with the same envelope.
 - `401 INVALID_CREDENTIALS` for a failed sign-in.
 - `403 EMAIL_VERIFICATION_REQUIRED` when signing in before validating the e-mail.
-- `401 INVALID_REFRESH_TOKEN` for a missing, expired or already used refresh token.
+- `401 INVALID_REFRESH_TOKEN` for an unknown, expired or revoked stored refresh token.
 - `429 TOO_MANY_REQUESTS` when the resend rate limit is exceeded; the response carries `Retry-After`.
 
 ### Development e-mail code

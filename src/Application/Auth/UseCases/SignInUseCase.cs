@@ -1,3 +1,4 @@
+using System.Text;
 using LsBack.Application.Auth.Abstractions;
 using LsBack.Application.Auth.Models;
 using LsBack.Domain.Auth;
@@ -93,9 +94,10 @@ public sealed class SignInUseCase
             fields["email"] = ["A valid e-mail is required."];
         }
 
-        if (string.IsNullOrEmpty(command.Password) || command.Password.Length > 72)
+        if (string.IsNullOrEmpty(command.Password)
+            || Encoding.UTF8.GetByteCount(command.Password) > 72)
         {
-            fields["password"] = ["Password is required and must not exceed 72 characters."];
+            fields["password"] = ["Password is required and must not exceed 72 UTF-8 bytes."];
         }
 
         return fields.Count == 0 ? null : fields;

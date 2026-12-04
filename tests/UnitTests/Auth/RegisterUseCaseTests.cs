@@ -89,6 +89,61 @@ public class RegisterUseCaseTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_with_201_character_name_returns_validation_error_without_persisting()
+    {
+        var result = await CreateUseCase().ExecuteAsync(
+            new RegisterCommand(new string('a', 201), "user@example.com", AuthTestData.Password),
+            CancellationToken.None);
+
+        Assert.Equal(RegisterStatus.ValidationError, result.Status);
+
+        var errors = Assert.IsType<ValidationErrors>(result.Errors);
+        Assert.Contains("name", errors.Fields.Keys);
+        Assert.Empty(_users.Users);
+        Assert.Empty(_codes.Codes);
+        Assert.Empty(_sender.Sent);
+        Assert.Equal(0, _unitOfWork.Executions);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_with_321_character_email_returns_validation_error_without_persisting()
+    {
+        var email = new string('a', 64) + "@" + new string('b', 252) + ".com";
+
+        Assert.Equal(321, email.Length);
+
+        var result = await CreateUseCase().ExecuteAsync(
+            new RegisterCommand("Ana", email, AuthTestData.Password),
+            CancellationToken.None);
+
+        Assert.Equal(RegisterStatus.ValidationError, result.Status);
+
+        var errors = Assert.IsType<ValidationErrors>(result.Errors);
+        Assert.Contains("email", errors.Fields.Keys);
+        Assert.Empty(_users.Users);
+        Assert.Empty(_codes.Codes);
+        Assert.Empty(_sender.Sent);
+        Assert.Equal(0, _unitOfWork.Executions);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_with_multibyte_password_over_72_bytes_returns_validation_error()
+    {
+        var password = string.Concat(Enumerable.Repeat("😀", 25));
+
+        var result = await CreateUseCase().ExecuteAsync(
+            new RegisterCommand("Ana", "user@example.com", password),
+            CancellationToken.None);
+
+        Assert.Equal(RegisterStatus.ValidationError, result.Status);
+
+        var errors = Assert.IsType<ValidationErrors>(result.Errors);
+        Assert.Contains("password", errors.Fields.Keys);
+        Assert.Empty(_users.Users);
+        Assert.Equal(0, _unitOfWork.Executions);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_with_duplicate_email_returns_accepted_without_sending()
     {
         _users.Seed(AuthTestData.CreateUser("user@example.com", "hashed", Now));

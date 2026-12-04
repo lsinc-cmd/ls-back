@@ -160,4 +160,20 @@ public class SignInUseCaseTests
         Assert.Empty(_passwords.VerifyCalls);
         Assert.Empty(_users.Users);
     }
+
+    [Fact]
+    public async Task ExecuteAsync_with_multibyte_password_over_72_bytes_returns_validation_error_without_lookup()
+    {
+        var password = string.Concat(Enumerable.Repeat("😀", 25));
+
+        var result = await CreateUseCase().ExecuteAsync(
+            new SignInCommand(Email, password), CancellationToken.None);
+
+        Assert.Equal(SignInStatus.ValidationError, result.Status);
+
+        var errors = Assert.IsType<ValidationErrors>(result.Errors);
+        Assert.Contains("password", errors.Fields.Keys);
+        Assert.Empty(_passwords.VerifyCalls);
+        Assert.Empty(_users.Users);
+    }
 }
