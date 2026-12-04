@@ -50,11 +50,6 @@ public sealed class ValidateEmailUseCase
                 return ValidateEmailStatus.InvalidCode;
             }
 
-            if (user.EmailVerifiedAt is not null)
-            {
-                return ValidateEmailStatus.Verified;
-            }
-
             var code = await _codes.FindActiveForUpdateAsync(user.Id, token);
 
             if (code is null || !code.IsActive(now) || code.Attempts >= _policy.MaxAttempts)

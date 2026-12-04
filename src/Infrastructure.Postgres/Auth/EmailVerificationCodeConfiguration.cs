@@ -9,7 +9,10 @@ public sealed class EmailVerificationCodeConfiguration : IEntityTypeConfiguratio
 {
     public void Configure(EntityTypeBuilder<EmailVerificationCode> builder)
     {
-        builder.ToTable("email_verification_codes");
+        builder.ToTable(
+            "email_verification_codes",
+            table => table.HasCheckConstraint(
+                "ck_evc_status", "status IN ('active','used','superseded')"));
 
         builder.HasKey(code => code.Id);
 
@@ -32,10 +35,12 @@ public sealed class EmailVerificationCodeConfiguration : IEntityTypeConfiguratio
             .HasConversion(
                 status => status.ToString().ToLowerInvariant(),
                 value => Enum.Parse<VerificationCodeStatus>(value, ignoreCase: true))
+            .HasDefaultValue(VerificationCodeStatus.Active)
             .IsRequired();
 
         builder.Property(code => code.Attempts)
             .HasColumnName("attempts")
+            .HasDefaultValue(0)
             .IsRequired();
 
         builder.Property(code => code.CreatedAt)

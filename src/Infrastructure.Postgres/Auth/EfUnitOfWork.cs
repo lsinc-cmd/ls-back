@@ -33,11 +33,13 @@ public sealed class EfUnitOfWork : IUnitOfWork
         catch (DbUpdateException exception) when (IsDuplicateEmail(exception))
         {
             await transaction.RollbackAsync(CancellationToken.None);
+            _dbContext.ChangeTracker.Clear();
             throw new DuplicateEmailException();
         }
         catch
         {
             await transaction.RollbackAsync(CancellationToken.None);
+            _dbContext.ChangeTracker.Clear();
             throw;
         }
     }

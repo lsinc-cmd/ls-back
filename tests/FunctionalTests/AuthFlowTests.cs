@@ -47,7 +47,7 @@ public sealed class AuthFlowTests
     }
 
     [Fact]
-    public async Task Validate_rejects_a_wrong_code_and_is_idempotent_after_success()
+    public async Task Validate_rejects_a_wrong_code_and_rejects_reuse_after_success()
     {
         using var client = _factory.CreateClient();
         var email = UniqueEmail();
@@ -66,8 +66,8 @@ public sealed class AuthFlowTests
 
         var reused = await client.PostAsJsonAsync("/validate-email", new { email, code });
 
-        Assert.Equal(HttpStatusCode.OK, reused.StatusCode);
-        Assert.Equal("{\"status\":\"EMAIL_VERIFIED\"}", await reused.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, reused.StatusCode);
+        Assert.Equal("{\"status\":\"INVALID_CODE\"}", await reused.Content.ReadAsStringAsync());
     }
 
     [Fact]
@@ -210,6 +210,43 @@ public sealed class AuthFlowTests
 
         var signIn = await client.PostAsJsonAsync(
             "/sign-in", new { email = UniqueEmail(), password = "" });
+
+        await AssertValidationErrorsAsync(signIn, "password");
+    }
+
+    [Fact]
+    public async Task Register_rejects_oversized_name_and_email_with_validation_envelope()
+    {
+        using var client = _factory.CreateClient();
+        var longName = new string('a', 201);
+        var longEmail = new string('a', 64) + "@" + new string('b', 252) + ".com";
+
+        Assert.Equal(321, longEmail.Length);
+
+        var nameResponse = await client.PostAsJsonAsync(
+            "/register", new { name = longName, email = UniqueEmail(), password = Password });
+
+        await AssertValidationErrorsAsync(nameResponse, "name");
+
+        var emailResponse = await client.PostAsJsonAsync(
+            "/register", new { name = "Ada Lovelace", email = longEmail, password = Password });
+
+        await AssertValidationErrorsAsync(emailResponse, "email");
+    }
+
+    [Fact]
+    public async Task Passwords_are_measured_in_utf8_bytes()
+    {
+        using var client = _factory.CreateClient();
+        var password = string.Concat(Enumerable.Repeat("😀", 25));
+
+        var register = await client.PostAsJsonAsync(
+            "/register", new { name = "Ada Lovelace", email = UniqueEmail(), password });
+
+        await AssertValidationErrorsAsync(register, "password");
+
+        var signIn = await client.PostAsJsonAsync(
+            "/sign-in", new { email = UniqueEmail(), password });
 
         await AssertValidationErrorsAsync(signIn, "password");
     }

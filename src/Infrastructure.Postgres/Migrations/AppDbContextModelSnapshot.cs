@@ -31,7 +31,9 @@ namespace LsBack.Infrastructure.Postgres.Migrations
                         .HasDefaultValueSql("gen_random_uuid()");
 
                     b.Property<int>("Attempts")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
+                        .HasDefaultValue(0)
                         .HasColumnName("attempts");
 
                     b.Property<string>("CodeHash")
@@ -52,7 +54,9 @@ namespace LsBack.Infrastructure.Postgres.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("text")
+                        .HasDefaultValue("active")
                         .HasColumnName("status");
 
                     b.Property<DateTimeOffset?>("UsedAt")
@@ -73,7 +77,10 @@ namespace LsBack.Infrastructure.Postgres.Migrations
                     b.HasIndex("UserId", "CreatedAt")
                         .HasDatabaseName("ix_evc_user_created");
 
-                    b.ToTable("email_verification_codes", (string)null);
+                    b.ToTable("email_verification_codes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_evc_status", "status IN ('active','used','superseded')");
+                        });
                 });
 
             modelBuilder.Entity("LsBack.Domain.Auth.RefreshToken", b =>

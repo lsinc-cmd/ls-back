@@ -2,6 +2,7 @@ using LsBack.Domain.Auth;
 using LsBack.Domain.Users;
 using LsBack.Infrastructure.Postgres.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace LsBack.UnitTests.Persistence;
@@ -239,6 +240,32 @@ public class AuthModelTests : IDisposable
         Assert.Equal(
             "gen_random_uuid()",
             _tokenEntityType.FindProperty(nameof(RefreshToken.Id))?.GetDefaultValueSql());
+    }
+
+    [Fact]
+    public void Status_and_attempts_have_database_defaults()
+    {
+        Assert.Equal(
+            VerificationCodeStatus.Active,
+            _codeEntityType.FindProperty(nameof(EmailVerificationCode.Status))?.GetDefaultValue());
+        Assert.Equal(
+            0,
+            _codeEntityType.FindProperty(nameof(EmailVerificationCode.Attempts))?.GetDefaultValue());
+    }
+
+    [Fact]
+    public void Status_has_allowed_values_check_constraint()
+    {
+        var designTimeModel = _dbContext.GetService<IDesignTimeModel>().Model;
+        var codeEntityType = designTimeModel.FindEntityType(typeof(EmailVerificationCode));
+
+        Assert.NotNull(codeEntityType);
+
+        var constraint = Assert.Single(
+            codeEntityType.GetCheckConstraints(),
+            checkConstraint => checkConstraint.Name == "ck_evc_status");
+
+        Assert.Equal("status IN ('active','used','superseded')", constraint.Sql);
     }
 
     [Fact]

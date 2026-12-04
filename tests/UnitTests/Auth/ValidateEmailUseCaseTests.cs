@@ -156,14 +156,14 @@ public class ValidateEmailUseCaseTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_with_already_verified_user_returns_verified()
+    public async Task ExecuteAsync_with_already_verified_user_returns_invalid_code()
     {
         _users.Seed(AuthTestData.CreateUser(Email, "hashed", Now, verified: true));
 
         var result = await CreateUseCase().ExecuteAsync(
             new ValidateEmailCommand(Email, Code), CancellationToken.None);
 
-        Assert.Equal(ValidateEmailStatus.Verified, result.Status);
+        Assert.Equal(ValidateEmailStatus.InvalidCode, result.Status);
         Assert.Equal(1, _unitOfWork.Executions);
     }
 

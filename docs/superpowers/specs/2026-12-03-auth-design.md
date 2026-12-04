@@ -30,7 +30,7 @@ Deliver registration, e-mail verification, sign-in and token refresh as a vertic
 
 | Decision | Choice |
 | --- | --- |
-| Password hashing | BCrypt.Net-Next, work factor 12; password 10–72 characters, no forced character classes |
+| Password hashing | BCrypt.Net-Next, work factor 12; password at least 10 characters and at most 72 UTF-8 bytes, no forced character classes |
 | Access token | JWT HS256, 15 minutes, issuer/audience validated |
 | Refresh token | Opaque 32-byte random value, stored as SHA-256 hash, 30 days, rotated on every use, old token revoked |
 | Verification code | 6 numeric digits, 15-minute expiry, max 5 attempts, 60-second resend cooldown, max 5 codes/hour |
@@ -41,7 +41,7 @@ Deliver registration, e-mail verification, sign-in and token refresh as a vertic
 | Local code retrieval | Read the code from the Development application log; no HTTP route |
 | Timestamps | `DateTimeOffset.UtcNow` only; PostgreSQL `timestamptz` |
 
-## Schema additions (migration `AddAuth`)
+## Schema additions (migrations `AddAuth` and `AddAuthConstraints`)
 
 ### `email_verification_codes`
 
@@ -55,6 +55,10 @@ Deliver registration, e-mail verification, sign-in and token refresh as a vertic
 | `expires_at` | timestamptz | not null |
 | `created_at` | timestamptz | not null, default `now()` |
 | `used_at` | timestamptz | null |
+
+Defaults and constraints:
+- `status` defaults to `active`; `attempts` defaults to `0`.
+- `ck_evc_status` — `CHECK (status IN ('active','used','superseded'))`.
 
 Indexes:
 - `ux_evc_one_active_per_user` — unique partial on `(user_id) WHERE status = 'active'`.
@@ -85,7 +89,7 @@ All error bodies use `{ "status": "<CODE>", "errors": { "<field>": ["..."] } }` 
 | POST | `/register` | `{name,email,password}` | `202 {"status":"EMAIL_VERIFICATION_REQUIRED"}` | Same response for a duplicate e-mail; no second account, no e-mail sent |
 | POST | `/validate-email` | `{email,code}` | `200 {"status":"EMAIL_VERIFIED"}` | Unknown, expired, used, superseded or already-verified → uniform `400 INVALID_CODE` |
 | POST | `/sign-in` | `{email,password}` | `200 {accessToken,refreshToken,tokenType:"Bearer",expiresIn:900}` | `403 EMAIL_VERIFICATION_REQUIRED` when not verified; `401 INVALID_CREDENTIALS` otherwise |
-| POST | `/refresh-token` | `{refreshToken}` | Same token body | `401 INVALID_REFRESH_TOKEN` on missing/expired/reused token |
+| POST | `/refresh-token` | `{refreshToken}` | Same token body | Blank/missing body field → `400 VALIDATION_ERROR`; unknown/expired/revoked stored token → `401 INVALID_REFRESH_TOKEN` |
 | POST | `/resend-email-validation-code` | `{email}` | `202 {"status":"CODE_SENT"}` | Generic for unknown/verified accounts; cooldown/cap applied silently |
 
 Validation failures return `400 VALIDATION_ERROR`.
