@@ -24,6 +24,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Infrastructure.Postgres\LsBack.Infrastructure.Postgres.csproj" />
     <ProjectReference Include="..\..\src\Application\LsBack.Application.csproj" />
+    <ProjectReference Include="..\..\src\Infrastructure.Security\LsBack.Infrastructure.Security.csproj" />
   </ItemGroup>
 
 </Project>
