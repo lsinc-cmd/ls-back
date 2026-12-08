@@ -110,13 +110,13 @@ Alternatively, load the values from `.env` in bash with `set -a; . ./.env; set +
 
 | Method | Route | Request | Success |
 | --- | --- | --- | --- |
-| POST | `/register` | `{name,email,password}` | `202 {"status":"EMAIL_VERIFICATION_REQUIRED"}` |
-| POST | `/validate-email` | `{email,code}` | `200 {"status":"EMAIL_VERIFIED"}` |
-| POST | `/sign-in` | `{email,password}` | `200 {accessToken,refreshToken,tokenType:"Bearer",expiresIn:900}` |
-| POST | `/refresh-token` | `{refreshToken}` | `200` with a new token pair |
-| POST | `/resend-email-validation-code` | `{email}` | `202 {"status":"CODE_SENT"}` |
+| POST | `/api/v1/auth/register` | `{name,email,password}` | `202 {"status":"EMAIL_VERIFICATION_REQUIRED"}` |
+| POST | `/api/v1/auth/validate-email` | `{email,code}` | `200 {"status":"EMAIL_VERIFIED"}` |
+| POST | `/api/v1/auth/sign-in` | `{email,password}` | `200 {accessToken,refreshToken,tokenType:"Bearer",expiresIn:900}` |
+| POST | `/api/v1/auth/refresh-token` | `{refreshToken}` | `200` with a new token pair |
+| POST | `/api/v1/auth/resend-email-validation-code` | `{email}` | `202 {"status":"CODE_SENT"}` |
 
-`/register` and `/resend-email-validation-code` return the generic `202` for duplicate, unknown or already verified e-mails; malformed input returns `400`. Registration rejects a trimmed name over 200 characters, a normalized e-mail over 320 characters, and a password over 72 UTF-8 bytes with `400 VALIDATION_ERROR`, so oversized input never reaches PostgreSQL. Sign-in returns the same `401 INVALID_CREDENTIALS` for a wrong password and an unknown e-mail, so the API does not reveal which accounts exist.
+`/api/v1/auth/register` and `/api/v1/auth/resend-email-validation-code` return the generic `202` for duplicate, unknown or already verified e-mails; malformed input returns `400`. Registration rejects a trimmed name over 200 characters, a normalized e-mail over 320 characters, and a password over 72 UTF-8 bytes with `400 VALIDATION_ERROR`, so oversized input never reaches PostgreSQL. Sign-in returns the same `401 INVALID_CREDENTIALS` for a wrong password and an unknown e-mail, so the API does not reveal which accounts exist.
 
 All error bodies use the envelope `{ "status": "<CODE>", "errors": { "<field>": ["..."] } }`; `errors` is omitted when empty. Validation failures return `400 VALIDATION_ERROR` with field keys. Other statuses:
 
@@ -142,7 +142,7 @@ Read it from the terminal running `dotnet run`. The code is never exposed over H
 
 - Codes are six digits, expire after 15 minutes and accept at most 5 failed attempts.
 - Resending is silent inside the 60-second cooldown and stops after 5 codes per user per hour.
-- `/resend-email-validation-code` is rate limited to 10 requests per minute per remote IP.
+- `/api/v1/auth/resend-email-validation-code` is rate limited to 10 requests per minute per remote IP.
 - Refresh tokens rotate on every use: the old token is revoked and a new access/refresh pair is returned. Reusing the old refresh token returns `401 INVALID_REFRESH_TOKEN`.
 
 

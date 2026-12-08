@@ -3,17 +3,21 @@ using LsBack.Application.Auth.UseCases;
 using LsBack.WebAPI.Configuration;
 using LsBack.WebAPI.Contracts;
 
-namespace LsBack.WebAPI.Endpoints;
+namespace LsBack.WebAPI.Controllers;
 
-public static class AuthEndpoints
+public static class AuthController
 {
-    public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder endpoints)
+    public const string Prefix = "api/v1/auth";
+
+    public static IEndpointRouteBuilder MapAuthController(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapPost("/register", RegisterAsync);
-        endpoints.MapPost("/validate-email", ValidateEmailAsync);
-        endpoints.MapPost("/sign-in", SignInAsync);
-        endpoints.MapPost("/refresh-token", RefreshTokenAsync);
-        endpoints.MapPost("/resend-email-validation-code", ResendEmailValidationCodeAsync)
+        var auth = endpoints.MapGroup(Prefix);
+
+        auth.MapPost("/register", RegisterAsync);
+        auth.MapPost("/validate-email", ValidateEmailAsync);
+        auth.MapPost("/sign-in", SignInAsync);
+        auth.MapPost("/refresh-token", RefreshTokenAsync);
+        auth.MapPost("/resend-email-validation-code", ResendEmailValidationCodeAsync)
             .RequireRateLimiting(AuthRateLimitPolicies.Resend);
 
         return endpoints;

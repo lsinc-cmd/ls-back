@@ -8,7 +8,9 @@ namespace LsBack.FunctionalTests;
 [Collection(AuthApiCollection.Name)]
 public sealed class ProductionRouteTests
 {
-    private const string CodeRoute = "/get-email-validation-code";
+    private const string LegacyCodeRoute = "/get-email-validation-code";
+
+    private const string VersionedCodeRoute = "/api/v1/auth/get-email-validation-code";
 
     private readonly AuthApiFactory _factory;
 
@@ -17,18 +19,22 @@ public sealed class ProductionRouteTests
         _factory = factory;
     }
 
-    [Fact]
-    public async Task Get_email_validation_code_route_does_not_exist_in_development()
+    [Theory]
+    [InlineData(LegacyCodeRoute)]
+    [InlineData(VersionedCodeRoute)]
+    public async Task Get_email_validation_code_route_does_not_exist_in_development(string route)
     {
         using var client = _factory.CreateClient();
 
-        var response = await client.GetAsync(CodeRoute);
+        var response = await client.GetAsync(route);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    [Fact]
-    public async Task Get_email_validation_code_route_does_not_exist_in_production()
+    [Theory]
+    [InlineData(LegacyCodeRoute)]
+    [InlineData(VersionedCodeRoute)]
+    public async Task Get_email_validation_code_route_does_not_exist_in_production(string route)
     {
         using var factory = _factory.WithWebHostBuilder(builder => builder.UseEnvironment(Environments.Production));
         using var client = factory.CreateClient();
@@ -38,7 +44,7 @@ public sealed class ProductionRouteTests
 
         Assert.Equal(Environments.Production, environment.EnvironmentName);
 
-        var response = await client.GetAsync(CodeRoute);
+        var response = await client.GetAsync(route);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }

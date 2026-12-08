@@ -54,17 +54,17 @@ public sealed class AuthFlowTests
         var code = await RegisterAndGetCodeAsync(client, email);
         var wrongCode = code == "000000" ? "000001" : "000000";
 
-        var rejected = await client.PostAsJsonAsync("/validate-email", new { email, code = wrongCode });
+        var rejected = await client.PostAsJsonAsync("api/v1/auth/validate-email", new { email, code = wrongCode });
 
         Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
         Assert.Equal("{\"status\":\"INVALID_CODE\"}", await rejected.Content.ReadAsStringAsync());
 
-        var verified = await client.PostAsJsonAsync("/validate-email", new { email, code });
+        var verified = await client.PostAsJsonAsync("api/v1/auth/validate-email", new { email, code });
 
         Assert.Equal(HttpStatusCode.OK, verified.StatusCode);
         Assert.Equal("{\"status\":\"EMAIL_VERIFIED\"}", await verified.Content.ReadAsStringAsync());
 
-        var reused = await client.PostAsJsonAsync("/validate-email", new { email, code });
+        var reused = await client.PostAsJsonAsync("api/v1/auth/validate-email", new { email, code });
 
         Assert.Equal(HttpStatusCode.BadRequest, reused.StatusCode);
         Assert.Equal("{\"status\":\"INVALID_CODE\"}", await reused.Content.ReadAsStringAsync());
@@ -77,7 +77,7 @@ public sealed class AuthFlowTests
         var email = UniqueEmail();
         await RegisterAsync(client, email);
 
-        var response = await client.PostAsJsonAsync("/sign-in", new { email, password = Password });
+        var response = await client.PostAsJsonAsync("api/v1/auth/sign-in", new { email, password = Password });
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal("{\"status\":\"EMAIL_VERIFICATION_REQUIRED\"}", await response.Content.ReadAsStringAsync());
@@ -90,7 +90,7 @@ public sealed class AuthFlowTests
         var email = UniqueEmail();
         await RegisterAndVerifyAsync(client, email);
 
-        var response = await client.PostAsJsonAsync("/sign-in", new { email, password = Password });
+        var response = await client.PostAsJsonAsync("api/v1/auth/sign-in", new { email, password = Password });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -119,9 +119,9 @@ public sealed class AuthFlowTests
         var email = UniqueEmail();
         await RegisterAndVerifyAsync(client, email);
 
-        var wrongPassword = await client.PostAsJsonAsync("/sign-in", new { email, password = "WrongPassword123" });
+        var wrongPassword = await client.PostAsJsonAsync("api/v1/auth/sign-in", new { email, password = "WrongPassword123" });
         var unknownEmail = await client.PostAsJsonAsync(
-            "/sign-in", new { email = UniqueEmail(), password = Password });
+            "api/v1/auth/sign-in", new { email = UniqueEmail(), password = Password });
 
         Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, unknownEmail.StatusCode);
@@ -141,7 +141,7 @@ public sealed class AuthFlowTests
         var signIn = await SignInAsync(client, email);
 
         var refresh = await client.PostAsJsonAsync(
-            "/refresh-token", new { refreshToken = signIn.RefreshToken });
+            "api/v1/auth/refresh-token", new { refreshToken = signIn.RefreshToken });
 
         Assert.Equal(HttpStatusCode.OK, refresh.StatusCode);
 
@@ -153,7 +153,7 @@ public sealed class AuthFlowTests
         Assert.Equal("Bearer", rotated.TokenType);
 
         var reused = await client.PostAsJsonAsync(
-            "/refresh-token", new { refreshToken = signIn.RefreshToken });
+            "api/v1/auth/refresh-token", new { refreshToken = signIn.RefreshToken });
 
         Assert.Equal(HttpStatusCode.Unauthorized, reused.StatusCode);
         Assert.Equal("{\"status\":\"INVALID_REFRESH_TOKEN\"}", await reused.Content.ReadAsStringAsync());
@@ -167,7 +167,7 @@ public sealed class AuthFlowTests
         await RegisterAsync(client, email);
 
         var insideCooldown = await client.PostAsJsonAsync(
-            "/resend-email-validation-code", new { email });
+            "api/v1/auth/resend-email-validation-code", new { email });
 
         Assert.Equal(HttpStatusCode.Accepted, insideCooldown.StatusCode);
         Assert.Equal("{\"status\":\"CODE_SENT\"}", await insideCooldown.Content.ReadAsStringAsync());
@@ -176,7 +176,7 @@ public sealed class AuthFlowTests
         _factory.Time.Advance(TimeSpan.FromMilliseconds(1100));
 
         var afterCooldown = await client.PostAsJsonAsync(
-            "/resend-email-validation-code", new { email });
+            "api/v1/auth/resend-email-validation-code", new { email });
 
         Assert.Equal(HttpStatusCode.Accepted, afterCooldown.StatusCode);
         Assert.Equal(2, _factory.Emails.CountFor(email));
@@ -189,27 +189,27 @@ public sealed class AuthFlowTests
         using var client = _factory.CreateClient();
 
         var register = await client.PostAsJsonAsync(
-            "/register", new { name = "", email = "not-an-email", password = "short" });
+            "api/v1/auth/register", new { name = "", email = "not-an-email", password = "short" });
 
         await AssertValidationErrorsAsync(register, "name", "email", "password");
 
         var validate = await client.PostAsJsonAsync(
-            "/validate-email", new { email = "not-an-email", code = "123" });
+            "api/v1/auth/validate-email", new { email = "not-an-email", code = "123" });
 
         await AssertValidationErrorsAsync(validate, "email", "code");
 
         var refresh = await client.PostAsJsonAsync(
-            "/refresh-token", new { refreshToken = " " });
+            "api/v1/auth/refresh-token", new { refreshToken = " " });
 
         await AssertValidationErrorsAsync(refresh, "refreshToken");
 
         var resend = await client.PostAsJsonAsync(
-            "/resend-email-validation-code", new { email = "not-an-email" });
+            "api/v1/auth/resend-email-validation-code", new { email = "not-an-email" });
 
         await AssertValidationErrorsAsync(resend, "email");
 
         var signIn = await client.PostAsJsonAsync(
-            "/sign-in", new { email = UniqueEmail(), password = "" });
+            "api/v1/auth/sign-in", new { email = UniqueEmail(), password = "" });
 
         await AssertValidationErrorsAsync(signIn, "password");
     }
@@ -224,12 +224,12 @@ public sealed class AuthFlowTests
         Assert.Equal(321, longEmail.Length);
 
         var nameResponse = await client.PostAsJsonAsync(
-            "/register", new { name = longName, email = UniqueEmail(), password = Password });
+            "api/v1/auth/register", new { name = longName, email = UniqueEmail(), password = Password });
 
         await AssertValidationErrorsAsync(nameResponse, "name");
 
         var emailResponse = await client.PostAsJsonAsync(
-            "/register", new { name = "Ada Lovelace", email = longEmail, password = Password });
+            "api/v1/auth/register", new { name = "Ada Lovelace", email = longEmail, password = Password });
 
         await AssertValidationErrorsAsync(emailResponse, "email");
     }
@@ -241,12 +241,12 @@ public sealed class AuthFlowTests
         var password = string.Concat(Enumerable.Repeat("😀", 25));
 
         var register = await client.PostAsJsonAsync(
-            "/register", new { name = "Ada Lovelace", email = UniqueEmail(), password });
+            "api/v1/auth/register", new { name = "Ada Lovelace", email = UniqueEmail(), password });
 
         await AssertValidationErrorsAsync(register, "password");
 
         var signIn = await client.PostAsJsonAsync(
-            "/sign-in", new { email = UniqueEmail(), password });
+            "api/v1/auth/sign-in", new { email = UniqueEmail(), password });
 
         await AssertValidationErrorsAsync(signIn, "password");
     }
@@ -257,13 +257,13 @@ public sealed class AuthFlowTests
         using var client = _factory.CreateClient();
 
         var malformed = await client.PostAsync(
-            "/register", new StringContent("{", Encoding.UTF8, "application/json"));
+            "api/v1/auth/register", new StringContent("{", Encoding.UTF8, "application/json"));
 
         Assert.Equal(HttpStatusCode.BadRequest, malformed.StatusCode);
         Assert.Equal("{\"status\":\"INVALID_REQUEST\"}", await malformed.Content.ReadAsStringAsync());
 
         var missing = await client.PostAsync(
-            "/register", new StringContent(string.Empty, Encoding.UTF8, "application/json"));
+            "api/v1/auth/register", new StringContent(string.Empty, Encoding.UTF8, "application/json"));
 
         Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
         Assert.Equal("{\"status\":\"INVALID_REQUEST\"}", await missing.Content.ReadAsStringAsync());
@@ -275,7 +275,7 @@ public sealed class AuthFlowTests
         using var client = _factory.CreateClient();
 
         var response = await client.PostAsync(
-            "/register", new StringContent("{}", Encoding.UTF8, "text/plain"));
+            "api/v1/auth/register", new StringContent("{}", Encoding.UTF8, "text/plain"));
 
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
         Assert.Equal("{\"status\":\"INVALID_REQUEST\"}", await response.Content.ReadAsStringAsync());
@@ -289,7 +289,7 @@ public sealed class AuthFlowTests
         await RegisterAndVerifyAsync(client, email);
 
         var response = await client.PostAsJsonAsync(
-            "/resend-email-validation-code", new { email });
+            "api/v1/auth/resend-email-validation-code", new { email });
 
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         Assert.Equal("{\"status\":\"CODE_SENT\"}", await response.Content.ReadAsStringAsync());
@@ -302,7 +302,7 @@ public sealed class AuthFlowTests
         using var client = _factory.CreateClient();
 
         var response = await client.PostAsJsonAsync(
-            "/validate-email", new { email = UniqueEmail(), code = "123456" });
+            "api/v1/auth/validate-email", new { email = UniqueEmail(), code = "123456" });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("{\"status\":\"INVALID_CODE\"}", await response.Content.ReadAsStringAsync());
@@ -317,32 +317,32 @@ public sealed class AuthFlowTests
         for (var attempt = 0; attempt < 10; attempt++)
         {
             var response = await client.PostAsJsonAsync(
-                "/resend-email-validation-code", new { email = UniqueEmail() });
+                "api/v1/auth/resend-email-validation-code", new { email = UniqueEmail() });
 
             Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         }
 
         var limited = await client.PostAsJsonAsync(
-            "/resend-email-validation-code", new { email = UniqueEmail() });
+            "api/v1/auth/resend-email-validation-code", new { email = UniqueEmail() });
 
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         Assert.Equal("{\"status\":\"TOO_MANY_REQUESTS\"}", await limited.Content.ReadAsStringAsync());
         Assert.NotNull(limited.Headers.RetryAfter);
 
         var register = await client.PostAsJsonAsync(
-            "/register", new { name = "Ada Lovelace", email = UniqueEmail(), password = Password });
+            "api/v1/auth/register", new { name = "Ada Lovelace", email = UniqueEmail(), password = Password });
 
         Assert.Equal(HttpStatusCode.Accepted, register.StatusCode);
 
         var signIn = await client.PostAsJsonAsync(
-            "/sign-in", new { email = UniqueEmail(), password = Password });
+            "api/v1/auth/sign-in", new { email = UniqueEmail(), password = Password });
 
         Assert.Equal(HttpStatusCode.Unauthorized, signIn.StatusCode);
     }
 
     private async Task<HttpResponseMessage> RegisterAsync(HttpClient client, string email)
     {
-        return await client.PostAsJsonAsync("/register", new { name = "Ada Lovelace", email, password = Password });
+        return await client.PostAsJsonAsync("api/v1/auth/register", new { name = "Ada Lovelace", email, password = Password });
     }
 
     private async Task<string> RegisterAndGetCodeAsync(HttpClient client, string email)
@@ -359,14 +359,14 @@ public sealed class AuthFlowTests
     {
         var code = await RegisterAndGetCodeAsync(client, email);
 
-        var response = await client.PostAsJsonAsync("/validate-email", new { email, code });
+        var response = await client.PostAsJsonAsync("api/v1/auth/validate-email", new { email, code });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     private async Task<TokenBody> SignInAsync(HttpClient client, string email)
     {
-        var response = await client.PostAsJsonAsync("/sign-in", new { email, password = Password });
+        var response = await client.PostAsJsonAsync("api/v1/auth/sign-in", new { email, password = Password });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
