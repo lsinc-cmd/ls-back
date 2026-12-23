@@ -81,6 +81,8 @@ Mantenha uma camada de testes separada do código de produção, organizada de f
 
 Ao criar uma funcionalidade ou alterar comportamento existente, avalie quais desses tipos de teste podem cobrir a mudança e implemente os testes adequados. Escolha os testes pelo comportamento e pelos limites afetados; não é necessário aplicar todos os tipos a toda mudança. Mudanças sem teste devem ter uma justificativa clara, como ausência de comportamento verificável ou infraestrutura de teste ainda indisponível.
 
+- Ao concluir e implementar uma funcionalidade, crie um commit que registre as mudanças relacionadas. Use uma mensagem clara e objetiva, mantenha o commit focado e não inclua alterações alheias à funcionalidade.
+
 ## Direção das dependências
 
 ```text
@@ -110,3 +112,23 @@ As setas indicam dependência de código. A composição das implementações co
 - Ao concluir e implementar uma funcionalidade, crie um commit que registre as mudanças relacionadas.
 - Use uma mensagem clara e objetiva que descreva o propósito do commit.
 - Mantenha cada commit focado na funcionalidade concluída; não inclua alterações alheias a ela.
+
+## Qualidade do código
+
+- Siga SOLID de forma pragmática: mantenha responsabilidades claras, dependa de abstrações nos limites necessários e prefira mudanças pequenas e coesas. Não crie abstrações sem uma necessidade concreta.
+- Escreva código claro por si só. Evite comentários que apenas repitam o que o código faz; use comentários somente para registrar contexto, restrições ou decisões que não possam ser expressas claramente no código.
+- Separe métodos e blocos de código com linhas em branco quando isso ajudar a distinguir responsabilidades e facilitar a leitura. Evite blocos extensos e densos.
+
+### Object Calisthenics
+
+Use as regras abaixo como exercícios e heurísticas para melhorar encapsulamento, coesão e legibilidade. Aplique-as com bom senso em C#: não sacrifique clareza, convenções do .NET ou requisitos de serialização e persistência para obedecer a uma regra literalmente.
+
+1. **Um nível de indentação por método**: reduza aninhamentos com cláusulas de guarda e extração de métodos quando isso deixar o fluxo mais claro; evite dividir código em métodos minúsculos sem propósito.
+2. **Evite `else`**: prefira retornos antecipados ou outras estruturas que deixem os caminhos explícitos. Use `else` quando a alternativa for mais clara e simples.
+3. **Dê significado aos primitivos e às strings**: crie objetos de valor para conceitos de domínio com validação, identidade semântica ou comportamento próprio. Não envolva todo tipo primitivo sem necessidade.
+4. **Use coleções de primeira classe quando houver comportamento**: encapsule coleções que tenham regras, invariantes ou operações próprias. Para listas simples, não crie um tipo wrapper sem benefício claro.
+5. **Evite encadeamentos longos de chamadas**: prefira delegar comportamento ao objeto responsável e reduza o conhecimento de detalhes internos de outros objetos. Use LINQ e APIs fluentes quando tornarem o código mais legível.
+6. **Não abrevie nomes**: escolha nomes claros e completos, mantendo abreviações técnicas ou de domínio amplamente estabelecidas quando forem mais naturais e inequívocas.
+7. **Mantenha entidades e classes focadas**: reduza tipos que acumulam responsabilidades e extraia conceitos coesos. Não imponha um limite arbitrário de linhas.
+8. **Questione classes com muitos campos de instância**: vários campos podem indicar responsabilidades misturadas, mas estruturas coesas, DTOs e modelos de configuração podem precisar de mais de dois. Avalie o desenho em vez de aplicar um limite fixo.
+9. **Encapsule estado e comportamento**: prefira operações de domínio a expor estado mutável e permitir alterações sem validação. Em C#, propriedades são apropriadas para DTOs, contratos de serialização, configuração e persistência; não evite propriedades automaticamente quando forem a forma idiomática e necessária.

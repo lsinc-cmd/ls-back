@@ -19,4 +19,23 @@ public sealed class User
     public DateTimeOffset CreatedAt { get; private set; }
 
     public DateTimeOffset UpdatedAt { get; private set; }
+
+    public static User Create(string name, string email, string passwordHash, DateTimeOffset now)
+    {
+        return new User
+        {
+            Id = Guid.NewGuid(),
+            Name = name,
+            Email = email,
+            PasswordHash = passwordHash,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+    }
+
+    public void MarkEmailVerified(DateTimeOffset now)
+    {
+        EmailVerifiedAt = now;
+        UpdatedAt = now;
+    }
 }
